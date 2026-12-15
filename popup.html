@@ -1,0 +1,49 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <title>SoundRight</title>
+  <link rel="stylesheet" href="popup.css">
+</head>
+<body>
+  <main id="app">
+    <header class="header">
+      <div class="brand">
+        <img src="icon.png" alt="" class="logo">
+        <h1>SoundRight</h1>
+      </div>
+      <button id="reset-btn" class="reset-btn" type="button" hidden>Reset</button>
+    </header>
+
+    <section id="controls" class="controls" hidden>
+      <div class="control-row volume-row" id="volume-row" title="Hover &amp; scroll to adjust volume">
+        <div class="row-top">
+          <label for="gain-range" class="label">Volume</label>
+          <div class="gain-input-wrap">
+            <input type="number" id="gain-num" class="gain-num" value="100" min="0" max="1000" step="5" aria-label="Volume percentage">
+            <span class="unit">%</span>
+          </div>
+        </div>
+        <input type="range" id="gain-range" class="gain-range" min="0" max="500" step="5" value="100" aria-label="Volume gain slider">
+      </div>
+
+      <label class="control-row mono-row" for="mono-toggle">
+        <div class="mono-text">
+          <span class="label">Mono</span>
+          <span class="sublabel">Fix left/right-only audio</span>
+        </div>
+        <input type="checkbox" id="mono-toggle" class="toggle-input">
+        <span class="toggle-track" aria-hidden="true"></span>
+      </label>
+
+      <footer class="footer">
+        <span class="badge">Limiter on</span>
+        <span class="hint">Scroll volume bar to adjust</span>
+      </footer>
+    </section>
+
+    <p id="status-msg" class="status-msg" hidden></p>
+  </main>
+  <script src="popup.js"></script>
+</body>
+</html>
