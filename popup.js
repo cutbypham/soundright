@@ -44,16 +44,6 @@ function showStatus(text) {
   statusMsgEl.hidden = false;
 }
 
-function installFullscreenHook() {
-  if (window.__soundRightFullscreenHook) return;
-  window.__soundRightFullscreenHook = true;
-  document.addEventListener("fullscreenchange", () => {
-    chrome.runtime
-      .sendMessage({ action: "FULLSCREEN_CHANGE", isFullscreen: Boolean(document.fullscreenElement) })
-      .catch(() => {});
-  });
-}
-
 async function ensureCapture() {
   if (isCaptured) return true;
   if (capturePromise) return capturePromise;
@@ -77,10 +67,6 @@ async function ensureCapture() {
     if (!startRes?.ok) {
       throw new Error(startRes?.error || "Failed to capture tab audio");
     }
-
-    chrome.scripting
-      .executeScript({ target: { tabId: activeTabId, allFrames: true }, func: installFullscreenHook })
-      .catch(() => {});
 
     isCaptured = true;
     return true;
