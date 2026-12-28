@@ -102,9 +102,27 @@ chrome.runtime.onMessage.addListener((message, _sender, sendResponse) => {
   if (action === "UPDATE_SETTINGS") {
     const entry = tabGraphs.get(tabId);
     if (!entry) {
+      if (message.gain === 1 && !message.mono) {
+        sendResponse({ ok: true, stopped: true });
+        return;
+      }
       sendResponse({ ok: false, needsCapture: true });
       return;
     }
+
+    const nextGain =
+      typeof message.gain === "number" && Number.isFinite(message.gain)
+        ? message.gain
+        : entry.settings.gain;
+    const nextMono =
+      typeof message.mono === "boolean" ? message.mono : entry.settings.mono;
+
+    if (nextGain === 1 && !nextMono) {
+      stopTabCapture(tabId);
+      sendResponse({ ok: true, stopped: true });
+      return;
+    }
+
     if (entry.ctx.state === "suspended") {
       entry.ctx.resume().catch(() => {});
     }
@@ -116,7 +134,11 @@ chrome.runtime.onMessage.addListener((message, _sender, sendResponse) => {
   if (action === "RESET_VOLUME") {
     const entry = tabGraphs.get(tabId);
     if (entry) {
-      applyEntrySettings(entry, 1, undefined);
+      if (!entry.settings.mono) {
+        stopTabCapture(tabId);
+      } else {
+        applyEntrySettings(entry, 1, undefined);
+      }
     }
     sendResponse({ ok: true });
     return;

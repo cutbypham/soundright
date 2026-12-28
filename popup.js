@@ -84,6 +84,18 @@ function dispatchSettings() {
   requestAnimationFrame(async () => {
     rafPending = false;
     try {
+      if (currentGain === 1 && !currentMono) {
+        if (isCaptured) {
+          isCaptured = false;
+          await chrome.runtime.sendMessage({
+            target: "offscreen",
+            action: "STOP_CAPTURE",
+            tabId: activeTabId
+          });
+        }
+        return;
+      }
+
       if (!isCaptured) {
         await ensureCapture();
         return;
@@ -97,7 +109,9 @@ function dispatchSettings() {
         mono: currentMono
       });
 
-      if (res?.needsCapture) {
+      if (res?.stopped) {
+        isCaptured = false;
+      } else if (res?.needsCapture) {
         isCaptured = false;
         await ensureCapture();
       }
