@@ -44,31 +44,28 @@ function showStatus(text) {
   statusMsgEl.hidden = false;
 }
 
-async function ensureCapture() {
+async function ensureInjected() {
   if (isCaptured) return true;
   if (capturePromise) return capturePromise;
 
   capturePromise = (async () => {
-    const offscreenRes = await chrome.runtime.sendMessage({ action: "ENSURE_OFFSCREEN" });
-    if (!offscreenRes?.ok) {
-      throw new Error(offscreenRes?.error || "Failed to create offscreen document");
-    }
+    await chrome.scripting.executeScript({
+      target: { tabId: activeTabId },
+      files: ["content.js"]
+    });
 
-    const streamId = await chrome.tabCapture.getMediaStreamId({ targetTabId: activeTabId });
-    const startRes = await chrome.runtime.sendMessage({
-      target: "offscreen",
-      action: "START_CAPTURE",
-      tabId: activeTabId,
-      streamId,
+    const startRes = await chrome.tabs.sendMessage(activeTabId, {
+      target: "content",
+      action: "UPDATE_SETTINGS",
       gain: currentGain,
       mono: currentMono
     });
 
     if (!startRes?.ok) {
-      throw new Error(startRes?.error || "Failed to capture tab audio");
+      throw new Error(startRes?.error || "Failed to attach audio controls");
     }
 
-    isCaptured = true;
+    isCaptured = !startRes.stopped;
     return true;
   })().finally(() => {
     capturePromise = null;
@@ -87,37 +84,31 @@ function dispatchSettings() {
       if (currentGain === 1 && !currentMono) {
         if (isCaptured) {
           isCaptured = false;
-          await chrome.runtime.sendMessage({
-            target: "offscreen",
-            action: "STOP_CAPTURE",
-            tabId: activeTabId
-          });
+          await chrome.tabs
+            .sendMessage(activeTabId, { target: "content", action: "STOP_CAPTURE" })
+            .catch(() => {});
         }
         return;
       }
 
       if (!isCaptured) {
-        await ensureCapture();
+        await ensureInjected();
         return;
       }
 
-      const res = await chrome.runtime.sendMessage({
-        target: "offscreen",
+      const res = await chrome.tabs.sendMessage(activeTabId, {
+        target: "content",
         action: "UPDATE_SETTINGS",
-        tabId: activeTabId,
         gain: currentGain,
         mono: currentMono
       });
 
       if (res?.stopped) {
         isCaptured = false;
-      } else if (res?.needsCapture) {
-        isCaptured = false;
-        await ensureCapture();
       }
     } catch (err) {
       console.error("[SoundRight]", err);
-      showStatus("Unable to capture audio on this tab.");
+      showStatus("Unable to attach audio controls on this tab.");
     }
   });
 }
@@ -176,14 +167,14 @@ monoToggle.addEventListener("change", () => {
   dispatchSettings();
 });
 
-// Reset to 100% stereo and release capture
+// Reset to 100% stereo
 resetBtn.addEventListener("click", () => {
   setGainUI(1);
   setMonoUI(false);
   if (isCaptured && activeTabId !== null) {
     isCaptured = false;
-    chrome.runtime
-      .sendMessage({ target: "offscreen", action: "STOP_CAPTURE", tabId: activeTabId })
+    chrome.tabs
+      .sendMessage(activeTabId, { target: "content", action: "STOP_CAPTURE" })
       .catch(() => {});
   }
 });
@@ -200,6 +191,7 @@ document.addEventListener("DOMContentLoaded", async () => {
     if (
       url.startsWith("chrome://") ||
       url.startsWith("edge://") ||
+      url.startsWith("about:") ||
       url.startsWith("chrome-extension://") ||
       url.startsWith("https://chromewebstore.google.com") ||
       url.startsWith("https://chrome.google.com/webstore")
@@ -212,17 +204,16 @@ document.addEventListener("DOMContentLoaded", async () => {
 
     let initialSettings = { gain: 1, mono: false };
     try {
-      const state = await chrome.runtime.sendMessage({
-        target: "offscreen",
-        action: "GET_STATE",
-        tabId: activeTabId
+      const state = await chrome.tabs.sendMessage(activeTabId, {
+        target: "content",
+        action: "GET_STATE"
       });
       if (state) {
         isCaptured = Boolean(state.active);
         initialSettings = state.settings || initialSettings;
       }
     } catch (_) {
-      // Offscreen document not created yet; tab is at default settings
+      // Content script not injected yet; tab is at default settings
     }
 
     setGainUI(initialSettings.gain ?? 1);

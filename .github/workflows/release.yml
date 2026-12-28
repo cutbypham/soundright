@@ -19,7 +19,7 @@ jobs:
       - name: Package extension
         run: |
           mkdir -p build
-          cp manifest.json popup.html popup.css popup.js background.js offscreen.html offscreen.js icon.png build/
+          cp manifest.json popup.html popup.css popup.js background.js content.js icon.png build/
           cd build && zip -r ../soundright.zip .
 
       - name: Determine release tag
